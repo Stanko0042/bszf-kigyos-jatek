@@ -1,0 +1,2 @@
+# Kígyós játék
+Ez a játék az STK3700-as fejlesztői kártyára készült. Lényege, hogy az érintő csúszkával vezérelhető kígyóval a lehető legtöbb ételt kell megszerezni. Minden egyes megevett étellel a kígyó hossza eggyel nő. Ha a kígyó saját magába harap, a játéknak vége van.
