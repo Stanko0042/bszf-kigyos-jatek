@@ -244,10 +244,9 @@ void game_step(void)
   }
 
   // Game over if snake bites into itself
-    if (is_node_in_snake(&nextHead)) {
-      isGameOver = true;
-      return;
-    }
+  if (is_node_in_snake(&nextHead)) {
+    isGameOver = true;
+  }
 
   // Move the snake's head forward
   circ_bbuf_push(&snakeBody, nextHead);
@@ -272,5 +271,6 @@ void game() {
       Delay(STEP_SPEED);
       game_step();
   }
+  display_frame();
   game_over_blink();
 }
