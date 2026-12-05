@@ -1,29 +1,29 @@
+/**
+ * @file timing.c
+ * @brief Ezredmásodperces időalap a SysTick megszakításból.
+ */
 
 #include "em_device.h"
+#include "timing.h"
 
-volatile uint32_t msTicks;
+/** A SysTick megszakítás növeli; volatile, mert megszakításból változik. */
+static volatile uint32_t msTicks;
 
-/***************************************************************************//**
- * @brief SysTick_Handler
- *   Interrupt Service Routine for system tick counter
- * @note
- *   No wrap around protection
- ******************************************************************************/
 void SysTick_Handler(void)
 {
-  msTicks++;       /* increment counter necessary in Delay()*/
+  msTicks++;
 }
 
-/***************************************************************************//**
- * @brief Delays number of msTick Systicks (typically 1 ms)
- * @param dlyTicks Number of ticks to delay
- ******************************************************************************/
+uint32_t timing_get_ms(void)
+{
+  /* Egy 32 bites, igazított változó olvasása a Cortex-M3-on egyetlen
+     utasítás, így a megszakítás nem tud „félbe” belenyúlni. */
+  return msTicks;
+}
+
 void Delay(uint32_t dlyTicks)
 {
-  uint32_t curTicks;
-
-  curTicks = msTicks;
-  while ((msTicks - curTicks) < dlyTicks) ;
+  uint32_t curTicks = msTicks;
+  while ((msTicks - curTicks) < dlyTicks) {
+  }
 }
-
-

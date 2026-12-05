@@ -5,7 +5,7 @@
 #include "em_adc.h"
 
 // Generate a seed with ADC
-uint32_t get_seed_adc() {
+uint32_t get_seed_adc(void) {
   uint32_t output = 0;
 
   // Capture 32 samples
@@ -75,5 +75,5 @@ bool new_food(segment_t *foodSegment) {
     *foodSegment = segments[selectedIdx];
   }
 
-  return segmentCnt;
+  return segmentCnt > 0;
 }

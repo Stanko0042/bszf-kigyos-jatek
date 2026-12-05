@@ -1,3 +1,15 @@
+/**
+ * @file app.c
+ * @brief Az alkalmazás indítása és főciklusa.
+ *
+ * A főciklus (app_process_action) nem blokkol: minden körben
+ *   1. feldolgozza a soros porton beérkezett parancsokat,
+ *   2. lekérdezi a gombokat,
+ *   3. léptet, ha eltelt a lépésidő,
+ *   4. ha változott valami, frissíti az LCD-t, és keretet küld a Linuxnak.
+ * Így a kártya egyszerre játszik, fogad parancsot és kezeli a gombokat.
+ */
+
 /***************************************************************************//**
  * Includes
  ******************************************************************************/
@@ -36,6 +48,15 @@
 #include "random.h"
 #include "timing.h"
 #include "input.h"
+#include "display.h"
+#include "uart.h"
+#include "protocol.h"
+
+/** Ha nem fut a játék, ilyen gyakran küldjük újra a keretet (docs/protokoll.md, 4. pont). */
+#define IDLE_RESEND_MS 1000U
+
+/** Mikor küldtünk utoljára keretet. */
+static uint32_t lastFrameMs = 0;
 
 // ADC init for random seed generation
 void initADC (void)
@@ -86,6 +107,14 @@ void app_init(void)
 
   // Get and set seed for pseudo random number generation
   srand(get_seed_adc());
+
+  // Soros port, gombok, és az első játék (READY állapotban)
+  uart_init();
+  input_init();
+  game_init();
+  display_frame();
+  protocol_send_frame();
+  lastFrameMs = timing_get_ms();
 }
 
 
@@ -94,7 +123,46 @@ void app_init(void)
  ******************************************************************************/
 void app_process_action(void)
 {
-   game();
+  uint32_t now = timing_get_ms();
+  bool changed = false;
+  char line[UART_LINE_MAX];
+
+  // 1. A Linux program parancsai
+  while (uart_read_line(line, sizeof line)) {
+    if (protocol_handle_line(line, now)) {
+      changed = true;
+    }
+  }
+
+  // 2. A kártya gombjai
+  uint32_t buttons = input_poll_buttons(now);
+  if (buttons & INPUT_BUTTON0_PRESSED) {
+    game_button0();
+    changed = true;
+  }
+  if (buttons & INPUT_BUTTON1_PRESSED) {
+    game_restart();
+    changed = true;
+  }
+
+  // 3. Lépés, ha eltelt a lépésidő
+  if (game_tick(now)) {
+    changed = true;
+  }
+
+  // 4. Kijelzés és keret küldése: változáskor azonnal, egyébként (ha nem
+  //    fut a játék) másodpercenként, hogy egy később induló Linux program
+  //    is megkapja az állapotot.
+  if (changed) {
+    display_frame();
+    protocol_send_frame();
+    lastFrameMs = now;
+  } else if (game_get_state() != GAME_RUNNING && now - lastFrameMs >= IDLE_RESEND_MS) {
+    protocol_send_frame();
+    lastFrameMs = now;
+  }
+
+  display_tick(now);
 }
 
 

@@ -1,9 +1,18 @@
+/**
+ * @file display.c
+ * @brief A játék megjelenítése a szegmens-LCD-n.
+ */
+
+#include <stdbool.h>
 #include <stdlib.h>
 #include "display.h"
 #include "segmentlcd.h"
 #include "segmentlcd_individual.h"
 #include "game.h"
 #include "timing.h"
+
+/** A játék végi villogás fél periódusa (ms). */
+#define BLINK_HALF_PERIOD_MS 500U
 
 // Array of characters to be printed
 static SegmentLCD_LowerCharSegments_TypeDef printChars[MAX_LCD_CHARS] = {0};
@@ -86,7 +95,7 @@ static void clear_frame() {
 }
 
 // Display a frame on the LCD screen
-void display_frame() {
+void display_frame(void) {
   clear_frame();
 
   // Set the segments of the snake body
@@ -102,29 +111,46 @@ void display_frame() {
   // Set the segment of the food
   set_segment(&(foodSegment.coord1), &(foodSegment.coord2));
 
-  // Display frame and snake length
+  // Display frame and score (a megevett ételek száma, mint a protokollban)
   LCD_FreezeEnable(true);
   SegmentLCD_LowerSegments(printChars);
-  SegmentLCD_Number(snakeLength);
+  SegmentLCD_Number(game_get_score());
   LCD_FreezeEnable(false);
 }
 
-// Blink decimal points in game over state
-void game_over_blink(void)
+/**
+ * @brief Be- vagy kikapcsolja a tizedespontokat.
+ * @param on true = bekapcsolva.
+ */
+static void set_decimal_points(bool on)
 {
-  int dpState = 1;
+  LCD_FreezeEnable(true);
+  SegmentLCD_Symbol(LCD_SYMBOL_DP2, on);
+  SegmentLCD_Symbol(LCD_SYMBOL_DP3, on);
+  SegmentLCD_Symbol(LCD_SYMBOL_DP4, on);
+  SegmentLCD_Symbol(LCD_SYMBOL_DP5, on);
+  SegmentLCD_Symbol(LCD_SYMBOL_DP6, on);
+  LCD_FreezeEnable(false);
+}
 
-  while(isGameOver) {
-    LCD_FreezeEnable(true);
-    SegmentLCD_Symbol(LCD_SYMBOL_DP2, dpState);
-    SegmentLCD_Symbol(LCD_SYMBOL_DP3, dpState);
-    SegmentLCD_Symbol(LCD_SYMBOL_DP4, dpState);
-    SegmentLCD_Symbol(LCD_SYMBOL_DP5, dpState);
-    SegmentLCD_Symbol(LCD_SYMBOL_DP6, dpState);
-    LCD_FreezeEnable(false);
+void display_tick(uint32_t now_ms)
+{
+  static bool dpState = false;
+  static uint32_t lastToggleMs = 0;
 
+  if (game_get_state() != GAME_OVER) {
+    /* Új játéknál a villogás maradványát is eltüntetjük. */
+    if (dpState) {
+      dpState = false;
+      set_decimal_points(false);
+    }
+    return;
+  }
+  /* A korábbi game_over_blink() végtelen ciklus volt; most minden hívás
+     csak megnézi, ideje-e váltani, így közben a kártya fogad parancsot. */
+  if (now_ms - lastToggleMs >= BLINK_HALF_PERIOD_MS) {
+    lastToggleMs = now_ms;
     dpState = !dpState;
-
-    Delay(500);
+    set_decimal_points(dpState);
   }
 }
