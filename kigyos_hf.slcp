@@ -35,6 +35,7 @@ component:
 - {id: emlib_lcd}
 - {id: emlib_lesense}
 - {id: emlib_rtc}
+- {id: emlib_usart}
 - {id: emlib_vcmp}
 - instance: [btn0]
   id: simple_button
